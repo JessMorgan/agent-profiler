@@ -84,10 +84,10 @@ function getOpenCodeRole(eventName: string): AgentEventRole {
 const OPENCODE_TEXT_FIELDS = [
   "prompt",
   "response",
-  "command",
   "output",
-  "stderr",
   "stdout",
+  "stderr",
+  "command",
   "result",
   "tool_input",
   "tool_response",
