@@ -30,7 +30,7 @@ function ensureProfilerGitignore(projectRoot: string): void {
   fs.appendFileSync(gitignorePath, `${suffix}\n${block}`, "utf8");
 }
 
-export type InitSource = "cursor" | "codex";
+export type InitSource = "cursor" | "codex" | "opencode";
 
 type CursorAdapterConfig = {
   enabled: boolean;
@@ -43,6 +43,7 @@ type AgentProfilerConfig = {
   adapters: Partial<{
     cursor: CursorAdapterConfig;
     codex: CursorAdapterConfig;
+    opencode: CursorAdapterConfig;
   }>;
   databasePath: string;
   updatedAt: string;
@@ -81,6 +82,19 @@ const CODEX_EVENTS = [
   "PreToolUse",
   "PostToolUse",
   "Stop",
+] as const;
+
+const OPENCODE_EVENTS = [
+  "session_start",
+  "user_prompt",
+  "pre_tool_use",
+  "post_tool_use",
+  "tool_failure",
+  "assistant_response",
+  "shell_command",
+  "shell_output",
+  "file_edit",
+  "session_stop",
 ] as const;
 
 function ensureDir(dirPath: string): void {
@@ -136,6 +150,12 @@ function resolveCursorHookFile(): string {
 
 function resolveCodexDir(): string {
   const local = path.join(process.cwd(), ".codex");
+  ensureDir(local);
+  return local;
+}
+
+function resolveOpenCodeDir(): string {
+  const local = path.join(process.cwd(), ".opencode");
   ensureDir(local);
   return local;
 }
@@ -222,6 +242,39 @@ function mergeCodexProfilerHooks(
       eventName === "PostToolUse";
     const group: CodexHookGroup = {
       ...(needsMatcher ? { matcher: "*" } : {}),
+      hooks: [{ type: "command", command }],
+    };
+    groups.push(group);
+    file.hooks[eventName] = groups;
+  }
+
+  writeJsonFile(hooksFile, file);
+}
+
+function mergeOpenCodeProfilerHooks(
+  hooksFile: string,
+  mode: "dev" | "prod",
+): void {
+  const existingRaw = readJsonFile<unknown>(hooksFile);
+  const file: CodexHooksFile =
+    existingRaw &&
+    typeof existingRaw === "object" &&
+    !Array.isArray(existingRaw) &&
+    "hooks" in (existingRaw as object)
+      ? (existingRaw as CodexHooksFile)
+      : { hooks: {} };
+
+  file.hooks = { ...(file.hooks ?? {}) };
+
+  for (const eventName of OPENCODE_EVENTS) {
+    const marker = profilerMarkerSubcommand("opencode", eventName);
+    const groups = [...(file.hooks[eventName] ?? [])];
+    if (codexGroupHasProfilerCommand(groups, marker)) {
+      file.hooks[eventName] = groups;
+      continue;
+    }
+    const command = hookCommand(mode, "opencode", eventName);
+    const group: CodexHookGroup = {
       hooks: [{ type: "command", command }],
     };
     groups.push(group);
@@ -346,6 +399,44 @@ export function runInit(
     }
 
     console.log("Agent Profiler initialized for Cursor.");
+  } else if (source === "opencode") {
+    const opencodeDir = resolveOpenCodeDir();
+    hooksPath = path.join(opencodeDir, "hooks.json");
+    mergeOpenCodeProfilerHooks(hooksPath, mode);
+    try {
+      writeProfilerConfigMerged(
+        configPath,
+        "opencode",
+        {
+          enabled: true,
+          hookFile: hooksPath,
+          mode,
+          initializedAt: "",
+        },
+        resolvedDbPath,
+      );
+    } catch {
+      const localConfigDir = getLocalProfileDir(process.cwd());
+      ensureDir(localConfigDir);
+      configPath = path.join(localConfigDir, "config.json");
+      writeProfilerConfigMerged(
+        configPath,
+        "opencode",
+        {
+          enabled: true,
+          hookFile: hooksPath,
+          mode,
+          initializedAt: "",
+        },
+        resolvedDbPath,
+      );
+      usedFallbackConfigPath = true;
+    }
+
+    console.log("Agent Profiler initialized for OpenCode.");
+    console.log(
+      "Note:     Enable hooks in OpenCode if prompted; project .opencode/ must be trusted.",
+    );
   } else {
     const codexDir = resolveCodexDir();
     ensureCodexHooksFeatureFlag(codexDir);

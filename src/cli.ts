@@ -21,14 +21,14 @@ program
 program
   .command("init")
   .description("Initialize Agent Profiler for a supported source.")
-  .argument("<source>", "supported: cursor | codex")
+  .argument("<source>", "supported: cursor | codex | opencode")
   .option(
     "--mode <mode>",
     "init mode: dev or prod (prod requires `agent-profiler` on PATH)",
     "dev",
   )
   .action((source: string, options: { mode?: string }) => {
-    const allowed: InitSource[] = ["cursor", "codex"];
+    const allowed: InitSource[] = ["cursor", "codex", "opencode"];
     if (!allowed.includes(source as InitSource)) {
       console.error(`Unsupported source: ${source}`);
       process.exitCode = 1;
@@ -52,10 +52,10 @@ program
 program
   .command("hook")
   .description("Ingest a hook event from an adapter.")
-  .argument("<source>", "adapter source: cursor | codex")
+  .argument("<source>", "adapter source: cursor | codex | opencode")
   .argument("<eventName>", "source event name")
   .action(async (source: string, eventName: string) => {
-    const allowed: InitSource[] = ["cursor", "codex"];
+    const allowed: InitSource[] = ["cursor", "codex", "opencode"];
     if (!allowed.includes(source as InitSource)) {
       console.error(`Unsupported source: ${source}`);
       process.exitCode = 1;

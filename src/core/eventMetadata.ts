@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import type { NormalizedAgentEvent } from "./normalize.js";
 
 /** Hook adapters that emit structured telemetry (matches CLI init sources). */
-export type TelemetryHookSource = "cursor" | "codex";
+export type TelemetryHookSource = "cursor" | "codex" | "opencode";
 
 export type ToolSpanPhase = "pre" | "post" | "failure";
 
@@ -112,8 +112,24 @@ function hookToInteractionKind(
     Stop: { kind: "session_stop", toolPhase: null },
   };
 
+  const opencodeMap: Record<
+    string,
+    { kind: string; toolPhase: ToolSpanPhase | null }
+  > = {
+    session_start: { kind: "session_start", toolPhase: null },
+    user_prompt: { kind: "user_prompt_submit", toolPhase: null },
+    pre_tool_use: { kind: "tool_request", toolPhase: "pre" },
+    post_tool_use: { kind: "tool_result_event", toolPhase: "post" },
+    tool_failure: { kind: "tool_failure_event", toolPhase: "failure" },
+    assistant_response: { kind: "model_output", toolPhase: null },
+    shell_command: { kind: "shell_command_request", toolPhase: "pre" },
+    shell_output: { kind: "shell_output", toolPhase: null },
+    file_edit: { kind: "file_edit", toolPhase: null },
+    session_stop: { kind: "session_stop", toolPhase: null },
+  };
+
   const mapped =
-    source === "codex" ? codexMap[hookEventName] : cursorMap[hookEventName];
+    source === "codex" ? codexMap[hookEventName] : source === "opencode" ? opencodeMap[hookEventName] : cursorMap[hookEventName];
   if (mapped) return mapped;
 
   return { kind: `other:${hookEventName}`, toolPhase: null };

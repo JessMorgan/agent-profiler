@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { normalizeCodexEvent } from "../adapters/codex.js";
 import { normalizeCursorEvent } from "../adapters/cursor.js";
+import { normalizeOpenCodeEvent } from "../adapters/opencode.js";
 import {
   resolveHookWorkspacePath,
   resolveWorkspaceGitMeta,
@@ -50,6 +51,9 @@ function normalizeEvent(
   }
   if (source === "codex") {
     return normalizeCodexEvent(eventName, rawPayload);
+  }
+  if (source === "opencode") {
+    return normalizeOpenCodeEvent(eventName, rawPayload);
   }
 
   return {
